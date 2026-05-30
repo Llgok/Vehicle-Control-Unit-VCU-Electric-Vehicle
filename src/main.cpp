@@ -28,11 +28,8 @@
 #ifdef HARDWARE_T2CAN
 #include <SPI.h>
 #include <mcp2515.h>          // autowp Library
-#include "driver/periph_ctrl.h"
-#include "soc/usb_periph.h"
-#include "soc/gpio_reg.h"
 
-MCP2515 mcp2515(PIN_MCP_CS); 
+MCP2515 mcp2515(PIN_MCP_CS, 10000000, &SPI); 
 SemaphoreHandle_t mcpMutex = nullptr;
 Freenove_ESP32_WS2812 led(1, WS2812_DATA_PIN, 0, TYPE_GRB);
 #else
@@ -82,9 +79,6 @@ twai_filter_config_t twai_filter_config = TWAI_FILTER_CONFIG_ACCEPT_ALL();
  */
 void setup() {
 #ifdef HARDWARE_T2CAN
-    periph_module_disable(PERIPH_USB_MODULE);
-    periph_module_reset(PERIPH_USB_MODULE);
-
     pinMode(19, INPUT_PULLDOWN);
     pinMode(20, INPUT_PULLDOWN);
 
@@ -141,12 +135,14 @@ void setup() {
 
     // Assert crisp physical hardware reset down to the MCP2515 controller
     pinMode(PIN_MCP_RST, OUTPUT);
+    digitalWrite(PIN_MCP_RST, HIGH);
+    delay(100);
     digitalWrite(PIN_MCP_RST, LOW);     // Assert reset line
-    delay(50);
+    delay(100);
     digitalWrite(PIN_MCP_RST, HIGH);    // Release reset line
-    delay(150);                         // Required delay for stable 16MHz crystal oscillation sync
+    delay(100);                         // Required delay for stable 16MHz crystal oscillation sync
 
-    SPI.begin(12, 13, 11);              // Bind SPI bus channels (SCK, MISO, MOSI)
+    SPI.begin(12, 13, 11, PIN_MCP_CS);  // Bind SPI bus channels (SCK, MISO, MOSI, CS)
 
     // Execute standard software initialization routines for MCP2515
     mcp2515.reset();
@@ -157,15 +153,14 @@ void setup() {
         while (1) { delay(500); }
     }
 
-    // === THE OFFICIAL API FIX ===
-    // This native function activates normal mode AND sets the OSM bit internally.
-    // No hacks, no pin conflicts, 100% stable.
-    if (mcp2515.setNormalOneShotMode() != MCP2515::ERROR_OK) {
-        Serial.println("[SPI-CAN] CRITICAL ERROR: Failed to switch MCP2515 to One-Shot mode! Halting.");
+    // The autowp one-shot helper checks CANSTAT against the OSM bit and can
+    // report a false failure even when the controller is otherwise healthy.
+    if (mcp2515.setNormalMode() != MCP2515::ERROR_OK) {
+        Serial.println("[SPI-CAN] CRITICAL ERROR: Failed to switch MCP2515 to Normal mode! Halting.");
         while (1) { delay(500); }
     }
 
-    Serial.println("[SPI-CAN] Native One-Shot Mode activated. Transmit retries disabled.");
+    Serial.println("[SPI-CAN] Normal Mode activated.");
     Serial.println("[SPI-CAN] External MCP2515 initialized successfully (500kbps @ 16MHz).");
 #endif
 

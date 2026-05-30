@@ -52,17 +52,28 @@ void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
  * @brief Initializes WiFi (AP + Station), WebSocket and ElegantOTA.
  */
 void initWebServer() {
-    // 1. WiFi Mode Setup (Dual mode for car-internal and home network access)
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.setHostname(DEVICE_HOSTNAME); 
+    // 1. Start the cockpit AP first and keep it on a fixed channel.
+    WiFi.persistent(false);
+    WiFi.setSleep(false);
+    WiFi.setTxPower(WIFI_POWER_19_5dBm);
+    WiFi.mode(ENABLE_HOME_WIFI ? WIFI_AP_STA : WIFI_AP);
+    WiFi.setHostname(DEVICE_HOSTNAME);
 
-    // 2. Start Access Point (Dashboard link for S10e inside the car)
-    WiFi.softAP(AP_SSID, AP_PASS); 
-    
-    // 3. Connect to Home WiFi (Garage / Maintenance link)
+    bool apStarted = WiFi.softAP(AP_SSID, AP_PASS, AP_CHANNEL, false, AP_MAX_CLIENTS);
+    if (apStarted) {
+        safe_printf("[NET] Cockpit AP started: %s | channel %d | IP %s\n",
+                    AP_SSID, AP_CHANNEL, WiFi.softAPIP().toString().c_str());
+    } else {
+        safe_printf("[NET] ERROR: Cockpit AP failed to start!\n");
+    }
+
+    // 2. Optional garage/home WiFi link. Disabled by default because STA scans can
+    // make the AP slow to appear when the configured SSID is not nearby.
+#if ENABLE_HOME_WIFI
     WiFi.begin(HOME_SSID, HOME_PASS);
+#endif
 
-    // 3.1 Start mDNS Responder (access via http://hostname.local)
+    // 3. Start mDNS Responder (access via http://hostname.local)
     if (!MDNS.begin(DEVICE_HOSTNAME)) {
         safe_printf("[NET] Error setting up MDNS responder!\n");
     } else {
@@ -70,7 +81,7 @@ void initWebServer() {
         MDNS.addService("http", "tcp", 80);
     }
     
-    Serial.println("[NET] WiFi Dual-Mode initialized.");
+    Serial.println(ENABLE_HOME_WIFI ? "[NET] WiFi AP+STA initialized." : "[NET] WiFi AP-only initialized.");
 
     // 4. WebSocket & Server Config
     webSocket.onEvent(onWsEvent);
@@ -200,16 +211,19 @@ void initWebServer() {
     safe_printf("\n--- VCU NETWORKS ---\n");
     safe_printf("  [AP]  S10e Dashboard IP: %s\n", WiFi.softAPIP().toString().c_str());
     
+#if ENABLE_HOME_WIFI
     uint32_t startAttempt = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 4000) {
         delay(100);
     }
-
     if (WiFi.status() == WL_CONNECTED) {
         safe_printf("  [STA] Garage/Home IP: %s\n", WiFi.localIP().toString().c_str());
     } else {
         safe_printf("  [STA] Garage/Home: Connecting... (IP follows when ready)\n");
     }
+#else
+    safe_printf("  [STA] Garage/Home: disabled\n");
+#endif
     safe_printf("---------------------\n\n");
 }
 

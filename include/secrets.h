@@ -13,6 +13,12 @@
 // --- Access Point Settings (Car Internal Network) ---
 #define AP_SSID       "VCU_Bertone_X19e"
 #define AP_PASS       "19832026"
+#define AP_CHANNEL    1
+#define AP_MAX_CLIENTS 4
+
+// Set to 1 only when you want the VCU to also join a garage/home WiFi.
+// Keeping STA disabled makes the cockpit AP appear faster and more reliably.
+#define ENABLE_HOME_WIFI 0
 
 // --- Station Settings (Home/Garage Network) ---
 #define HOME_SSID     "Zum Muschbach 17"

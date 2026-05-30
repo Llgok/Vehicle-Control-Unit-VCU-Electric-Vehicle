@@ -18,6 +18,11 @@
 // Credentials for the ESP32's own WiFi network (AP Mode)
 #define AP_SSID       "VCU_X19E_AP"
 #define AP_PASS       "your_secure_ap_password"
+#define AP_CHANNEL    1
+#define AP_MAX_CLIENTS 4
+
+// Set to 1 only when you want the VCU to also join a garage/home WiFi.
+#define ENABLE_HOME_WIFI 0
 
 // --- Station Settings (Home/Garage Network) ---
 // Credentials to connect to your existing WiFi (Station Mode)
